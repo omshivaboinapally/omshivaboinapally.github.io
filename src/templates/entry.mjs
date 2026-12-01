@@ -19,7 +19,6 @@ export function entryPage(ctx, e, { newer, older }) {
   const url = ctx.site.url + entryPath(e);
 
   const rows = [
-    e.id && ['Number', e.id],
     ['Kind', e.sample ? `${e.kind.label} (sample)` : e.kind.label],
     ['Date', formatDate(e.date)],
     d.place && ['Place', d.place],

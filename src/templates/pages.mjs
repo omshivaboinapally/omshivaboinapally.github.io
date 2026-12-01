@@ -1,4 +1,4 @@
-// Every page except a single entry: home, work lists, about, credentials, contact, not found.
+// Every page except a single entry: home (the About text), work lists, credentials, contact, not found.
 
 import { html, raw } from '../lib/html.mjs';
 import { KINDS } from '../shared/schema.mjs';
@@ -9,13 +9,13 @@ export const entryPath = (e) => `work/${e.slug}/`;
 const srcset = (list) => list.map((x) => `${x.url} ${x.w}w`).join(', ');
 
 /** A photo as <picture>: AVIF where the browser can show it, JPEG otherwise. */
-export function picture(info, { sizes, alt = '', cls = '', priority = false, small = false } = {}) {
+export function picture(info, { sizes, alt = '', cls = '', priority = false, eager = false, small = false } = {}) {
   const avif = small ? info.avif.slice(0, 1) : info.avif;
   const jpeg = small ? info.jpeg.slice(0, 1) : info.jpeg;
   const src = small ? jpeg[0] : (jpeg.find((j) => j.w >= 960) ?? jpeg[jpeg.length - 1]);
   const width = small ? src.w : info.width;
   const height = small ? Math.round((src.w * info.height) / info.width) : info.height;
-  const load = priority ? raw(' fetchpriority="high"') : raw(' loading="lazy"');
+  const load = priority ? raw(' fetchpriority="high"') : eager ? raw(' loading="eager"') : raw(' loading="lazy"');
   return html`<picture>${avif.length
     ? small
       ? html`<source type="image/avif" srcset="${avif[0].url}">`
@@ -31,7 +31,6 @@ function registerRow(ctx, e) {
   const tid = `t-${e.slug}`;
   const sid = `s-${e.slug}`;
   return html`<li><a class="register__link" href="${ctx.site.base}${entryPath(e)}" aria-labelledby="${tid}" aria-describedby="${sid}">
-<span class="register__no">${e.id}</span>
 <span class="register__title"><span id="${tid}">${e.title}</span><span class="register__sum" id="${sid}">${e.summary}</span></span>
 <span class="register__meta"><span class="register__kind">${kindLabel(e)}</span><span class="register__date">${formatDate(e.date)}</span></span>
 ${e.coverInfo ? picture(e.coverInfo, { cls: 'register__thumb', small: true }) : ''}
@@ -55,7 +54,6 @@ function period(c) {
 function credentialRow(c) {
   const d = c.data;
   return html`<li class="register__row">
-<span class="register__no">${c.id}</span>
 <span class="register__title">${d.title}${d.summary ? html`<span class="register__sum">${d.summary}</span>` : ''}</span>
 <span class="register__meta"><span>${d.issuer}</span>${d.place ? html`<span>${d.place}</span>` : ''}${period(c) ? html`<span>${period(c)}</span>` : ''}${d.level ? html`<span>${d.level}</span>` : ''}</span>
 </li>`;
@@ -86,48 +84,27 @@ function personLd(ctx) {
 
 /* ---------- Home ---------- */
 
+// Home is the About text. The name (the page's one h1) and the menu come from the page frame in layout.mjs;
+// this is what sits under them: the portrait, one honest sentence, the About text and a few facts.
 export function homePage(ctx) {
   const p = ctx.profile.data;
-  const { base } = ctx.site;
-  const featured = ctx.entries.filter((e) => e.featured).slice(0, 3);
-  const rest = ctx.entries.filter((e) => !featured.includes(e));
-  const latest = featured.length ? rest.slice(0, 4) : rest.slice(0, 6);
-  const heroEntry = [...featured, ...ctx.entries].find((e) => e.coverInfo) ?? null;
   const cv = cvHref(ctx);
-  const lastBlock = latest.length ? 'latest' : featured.length ? 'selected' : 'work';
-  const allWork = html`<a href="${base}work/">All work (${ctx.entries.length})</a>`;
-  const more = (which) => (which === lastBlock && ctx.entries.length ? allWork : '');
+  // With no About text, the About text is the headline itself, so it is not shown twice.
+  const hasText = ctx.profile.body.trim() !== '';
+  const rows = [
+    p.location && ['Location', p.location],
+    p.availability && ['Availability', p.availability],
+    cv && ['CV', html`<a href="${cv}">Download (PDF)</a>`],
+  ].filter(Boolean);
 
-  const block = (id, heading, list, extra = '') => html`<section class="wrap block" aria-labelledby="${id}">
-<div class="block__head"><h2 id="${id}">${heading}</h2>${extra}</div>
-${list.length ? registerList(ctx, list) : html`<p class="empty">Nothing has been published yet.</p>`}
-</section>`;
-
-  const main = html`<main id="main" tabindex="-1">
-<section class="wrap hero${heroEntry ? '' : ' hero--solo'}" aria-labelledby="top">
-<div class="hero__text">
-<h1 id="top">${p.name}</h1>
-<p class="lede">${p.headline}</p>
-<p class="hero__links"><a href="${base}work/">View work</a>${cv ? html`<a href="${cv}">Download CV</a>` : ''}${ctx.hasContact ? html`<a href="${base}contact/">Contact</a>` : ''}</p>
-</div>
-${heroEntry
-    ? html`<figure class="hero__plate"><a class="hero__open" href="${base}${entryPath(heroEntry)}">${picture(heroEntry.coverInfo, {
-        sizes: '(min-width: 62rem) 50vw, 100vw',
-        alt: heroEntry.coverAlt,
-        priority: true,
-      })}<span class="hero__cap"><span class="label">${heroEntry.id}</span> <span class="hero__title">${heroEntry.title}</span></span></a></figure>`
+  const main = html`<main id="main" tabindex="-1"><div class="about">
+${ctx.portrait
+    ? html`<figure class="portrait">${picture(ctx.portrait, { sizes: '(min-width: 29rem) 24rem, calc(100vw - 3rem)', alt: `Portrait of ${p.name}`, priority: true })}</figure>`
     : ''}
-</section>
-${ctx.entries.length === 0 ? block('work-h', 'Work', [], more('work')) : ''}
-${featured.length ? block('selected-h', 'Selected work', featured, more('selected')) : ''}
-${latest.length ? block('latest-h', featured.length ? 'Latest' : 'Latest work', latest, more('latest')) : ''}
-${ctx.credentials.length
-    ? html`<section class="wrap block" aria-labelledby="credentials-h">
-<div class="block__head"><h2 id="credentials-h">Credentials</h2>${ctx.credentials.length > 3 ? html`<a href="${base}credentials/">All credentials (${ctx.credentials.length})</a>` : ''}</div>
-${credentialList(ctx.credentials.slice(0, 3))}
-</section>`
-    : ''}
-</main>`;
+${hasText ? html`<p class="lede">${p.headline}</p>` : ''}
+<div class="prose">${raw(ctx.aboutHtml)}</div>
+${rows.length ? html`<ul class="contact-list">${rows.map(([k, v]) => html`<li><span class="label">${k}</span><span>${v}</span></li>`)}</ul>` : ''}
+</div></main>`;
 
   return {
     title: `${p.name} — Portfolio`,
@@ -176,38 +153,6 @@ ${list.length ? registerList(ctx, list) : html`<p class="empty">Nothing has been
   };
 }
 
-/* ---------- About ---------- */
-
-export function aboutPage(ctx) {
-  const p = ctx.profile.data;
-  const cv = cvHref(ctx);
-  const rows = [
-    p.location && ['Location', p.location],
-    p.availability && ['Availability', p.availability],
-    cv && ['CV', html`<a href="${cv}">Download (PDF)</a>`],
-  ].filter(Boolean);
-  const main = html`<main id="main" tabindex="-1"><div class="wrap sheet">
-<div class="sheet__grid">
-<header class="sheet__head"><h1>About</h1></header>
-<div class="titleblock">
-${ctx.portrait
-    ? html`<figure class="portrait">${picture(ctx.portrait, { sizes: '12rem', alt: `Portrait of ${p.name}`, small: false, priority: true })}</figure>`
-    : ''}
-<dl><div><dt>Name</dt><dd>${p.name}</dd></div>${rows.map(([k, v]) => html`<div><dt>${k}</dt><dd>${v}</dd></div>`)}</dl>
-</div>
-<div class="sheet__body"><div class="prose">${raw(ctx.aboutHtml)}</div></div>
-</div>
-</div></main>`;
-  return {
-    title: `About — ${p.name}`,
-    description: p.description || p.headline,
-    path: 'about/',
-    current: 'about',
-    jsonLd: personLd(ctx),
-    main,
-  };
-}
-
 /* ---------- Credentials ---------- */
 
 export function credentialsPage(ctx) {
@@ -231,7 +176,7 @@ ${ctx.credentials.length ? credentialList(ctx.credentials) : html`<p class="empt
 function shortUrl(u) {
   try {
     const x = new URL(u);
-    return (x.host + x.pathname).replace(/\/$/, '');
+    return (x.host.replace(/^www\./, '') + x.pathname).replace(/\/$/, '');
   } catch {
     return u;
   }
@@ -269,7 +214,7 @@ export function notFoundPage(ctx) {
   const main = html`<main id="main" tabindex="-1"><div class="wrap page">
 <header class="page__head"><h1>Page not found</h1>
 <p class="summary">There is no page at this address. It may have been removed, or the address may have a typing mistake.</p></header>
-<p class="hero__links"><a href="${base}">Home page</a><a href="${base}work/">All work</a></p>
+<p class="page__links"><a href="${base}">Home page</a><a href="${base}work/">All work</a></p>
 </div></main>`;
   return {
     title: `Page not found — ${p.name}`,

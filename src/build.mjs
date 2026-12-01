@@ -20,7 +20,7 @@ import { PhotoPipeline, mapLimit, shareImage } from './lib/photos.mjs';
 import { KINDS } from './shared/schema.mjs';
 import { entryPage } from './templates/entry.mjs';
 import { renderDocument } from './templates/layout.mjs';
-import { aboutPage, contactPage, credentialsPage, entryPath, homePage, notFoundPage, workPage } from './templates/pages.mjs';
+import { contactPage, credentialsPage, entryPath, homePage, notFoundPage, workPage } from './templates/pages.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -205,7 +205,6 @@ export async function build({ root = ROOT, out = path.join(root, 'dist'), env = 
   for (let i = 0; i < views.length; i++) {
     await emit(entryPage(ctx, views[i], { newer: views[i - 1] ?? null, older: views[i + 1] ?? null }));
   }
-  await emit(aboutPage(ctx));
   await emit(credentialsPage(ctx));
   if (hasContact) await emit(contactPage(ctx));
   await emit(notFoundPage(ctx));

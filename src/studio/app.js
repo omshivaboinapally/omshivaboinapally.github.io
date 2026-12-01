@@ -1112,7 +1112,7 @@ function profileEditor() {
     saveButton.disabled = true;
     try {
       const sha = await runCommit({ message: 'Update profile and About text', changes, heading: 'Publishing' });
-      await showPublished({ heading: 'Profile updated', detail: 'Your profile is saved.', pageHref: '../about/', sha });
+      await showPublished({ heading: 'Profile updated', detail: 'Your profile is saved.', pageHref: '../', sha });
     } catch (err) {
       showFailure(err, () => {
         working = false;
@@ -1130,7 +1130,7 @@ function profileEditor() {
       { class: 's-form', novalidate: true, onSubmit: (e) => e.preventDefault() },
       h('section', { class: 's-section' }, basic.map((x) => refs[x.key].el)),
       h('section', { class: 's-section', 'aria-labelledby': 'portrait-h' }, h('h2', { id: 'portrait-h' }, 'Portrait'), portraitBox, fileInput),
-      h('section', { class: 's-section', 'aria-labelledby': 'about-h2' }, h('h2', { id: 'about-h2' }, 'About text'), h('label', { class: 'field__label', for: 'about' }, 'Shown on the About page'), h('p', { class: 'field__hint' }, 'Short paragraphs with a blank line between them.'), about),
+      h('section', { class: 's-section', 'aria-labelledby': 'about-h2' }, h('h2', { id: 'about-h2' }, 'About text'), h('label', { class: 'field__label', for: 'about' }, 'Shown on your Home page'), h('p', { class: 'field__hint' }, 'Short paragraphs with a blank line between them.'), about),
       h('details', { class: 'help' }, h('summary', null, 'Advanced'), advanced.map((x) => refs[x.key].el)),
       messages,
       h('div', { class: 's-actions' }, saveButton),
