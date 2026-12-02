@@ -69,7 +69,8 @@ ${pager}
     description: e.summary,
     datePublished: e.date,
     dateModified: e.updated,
-    author: { '@type': 'Person', name: p.name },
+    // The author's address is the Home page, which is the About page and says who the author is.
+    author: { '@type': 'Person', name: p.name, url: ctx.site.url },
     mainEntityOfPage: url,
     ...(e.shareImage ? { image: [e.shareImage.url] } : {}),
   };

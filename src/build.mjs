@@ -199,9 +199,11 @@ export async function build({ root = ROOT, out = path.join(root, 'dist'), env = 
   };
   await emit(homePage(ctx));
   await emit(workPage(ctx));
-  for (const key of Object.keys(KINDS)) {
-    if (views.some((e) => e.data.kind === key)) await emit(workPage(ctx, key));
-  }
+  // A page for one kind of work only helps when there are two or more kinds to choose between.
+  // With a single kind it would repeat the Work page, and nothing on the site would link to it.
+  const presentKinds = Object.keys(KINDS).filter((key) => views.some((e) => e.data.kind === key));
+  const kindPages = presentKinds.length > 1 ? presentKinds : [];
+  for (const key of kindPages) await emit(workPage(ctx, key));
   for (let i = 0; i < views.length; i++) {
     await emit(entryPage(ctx, views[i], { newer: views[i - 1] ?? null, older: views[i + 1] ?? null }));
   }
@@ -210,13 +212,22 @@ export async function build({ root = ROOT, out = path.join(root, 'dist'), env = 
   await emit(notFoundPage(ctx));
 
   // Feeds
-  const lastmod = new Map(views.map((e) => [entryPath(e), e.updated]));
-  await writeFile(
-    path.join(out, 'sitemap.xml'),
-    // Pages that ask search engines to skip them (the 404 page and sample entries) are left out of the sitemap.
-    sitemapXml(emitted.filter((pg) => pg.path !== '404.html' && !pg.noindex).map((pg) => ({ loc: site.url + pg.path, lastmod: lastmod.get(pg.path) }))),
-  );
-  await writeFile(path.join(out, 'robots.txt'), robotsTxt(site));
+  // While the whole site asks search engines to stay away (only samples so far), there is no sitemap,
+  // because a list of pages would say the opposite. It appears together with the first real entry.
+  const hasSitemap = !ctx.noindex;
+  if (hasSitemap) {
+    // A list page changes when one of its entries does, so it takes the newest date among them.
+    const newest = (list) => list.map((e) => e.updated).sort().pop();
+    const lastmod = new Map(views.map((e) => [entryPath(e), e.updated]));
+    lastmod.set('work/', newest(views));
+    for (const key of kindPages) lastmod.set(`work/${KINDS[key].section}/`, newest(views.filter((e) => e.data.kind === key)));
+    await writeFile(
+      path.join(out, 'sitemap.xml'),
+      // Pages that ask search engines to skip them (the 404 page and sample entries) are left out of the sitemap.
+      sitemapXml(emitted.filter((pg) => pg.path !== '404.html' && !pg.noindex).map((pg) => ({ loc: site.url + pg.path, lastmod: lastmod.get(pg.path) }))),
+    );
+  }
+  await writeFile(path.join(out, 'robots.txt'), robotsTxt(site, { sitemap: hasSitemap }));
   await writeFile(
     path.join(out, 'rss.xml'),
     rssXml({

@@ -82,6 +82,17 @@ function personLd(ctx) {
   };
 }
 
+// The name of the whole website, for search engines that show a site name next to each result.
+// It is the same name as the page's one h1, the page title and the shared-link name, on purpose.
+function websiteLd(ctx) {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    name: ctx.name,
+    url: ctx.site.url,
+  };
+}
+
 /* ---------- Home ---------- */
 
 // Home is the About text. The name (the page's one h1) and the menu come from the page frame in layout.mjs;
@@ -111,7 +122,7 @@ ${rows.length ? html`<ul class="contact-list">${rows.map(([k, v]) => html`<li><s
     description: p.description || p.headline,
     path: '',
     current: 'home',
-    jsonLd: personLd(ctx),
+    jsonLd: [personLd(ctx), websiteLd(ctx)],
     main,
   };
 }

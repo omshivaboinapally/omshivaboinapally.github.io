@@ -28,7 +28,7 @@ export function contentSecurityPolicy({ cssHash, script }) {
 
 /**
  * @param {object} ctx  site-wide values (see build.mjs)
- * @param {object} page { title, description, path, current, type, image, jsonLd, script, noindex }
+ * @param {object} page { title, description, path, current, type, image, jsonLd (one object or a list), script, noindex }
  * @param {import('../lib/html.mjs').Raw} main  the <main> element
  */
 export function renderDocument(ctx, page, main) {
@@ -41,7 +41,12 @@ export function renderDocument(ctx, page, main) {
   const nowLabel = items.find((n) => n.key === page.current)?.label ?? 'Menu';
   const cv = cvHref(ctx);
   const noindex = ctx.noindex || page.noindex === true;
-  const jsonLd = page.jsonLd ? JSON.stringify(page.jsonLd).replace(/</g, '\\u003c') : '';
+  // A page may carry one block of structured data or several. Each is its own script block, and a "<" is
+  // escaped so that nothing inside the data can close the block early.
+  const jsonLd = [page.jsonLd ?? []]
+    .flat()
+    .map((data) => `<script type="application/ld+json">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>`)
+    .join('\n');
   const here = (key, path) => {
     if (page.current === key) return page.path === path ? 'page' : 'true';
     return null;
@@ -76,7 +81,7 @@ ${image
 <meta name="twitter:card" content="summary_large_image">`
     : ''}
 <style>${raw(ctx.css)}</style>
-${jsonLd ? raw(`<script type="application/ld+json">${jsonLd}</script>`) : ''}`;
+${jsonLd ? raw(jsonLd) : ''}`;
 
   // On Home the name is the page title (the one h1). On every other page it is a link back to Home.
   const name = isHome

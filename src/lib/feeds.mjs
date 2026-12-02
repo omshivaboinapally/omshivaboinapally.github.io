@@ -8,8 +8,10 @@ const utc = (iso) => {
   return new Date(Date.UTC(y, m - 1, d, 6, 0, 0));
 };
 
-export function robotsTxt(site) {
-  return `User-agent: *\nAllow: /\nDisallow: ${site.base}studio/\n\nSitemap: ${site.url}sitemap.xml\n`;
+/** The Sitemap line is only written when there is a sitemap to point at. */
+export function robotsTxt(site, { sitemap = true } = {}) {
+  const rules = `User-agent: *\nAllow: /\nDisallow: ${site.base}studio/\n`;
+  return sitemap ? `${rules}\nSitemap: ${site.url}sitemap.xml\n` : rules;
 }
 
 /** urls: [{ loc, lastmod? }] */
